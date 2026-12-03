@@ -1,0 +1,444 @@
+@if (isAuthenticated()) {
+<div class="app-shell">
+  <aside class="sidebar" [class.sidebar-open]="menuOpen()">
+    <a class="brand" href="#" (click)="navigate('dashboard'); $event.preventDefault()">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M20 10v20M10 20h20" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-copy"><strong>MediCare<span>XP</span></strong><small>Panel clínico</small></span>
+    </a>
+
+    <div class="workspace-label">ESPACIO DE TRABAJO</div>
+    <nav class="main-nav" aria-label="Navegación principal">
+      @for (item of navigation; track item.id) {
+        @if (item.id === 'usuarios') {
+          <div class="nav-divider"></div>
+        }
+        <button class="nav-item" [class.active]="activeSection() === item.id" (click)="navigate(item.id)">
+          <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+          <span>{{ item.label }}</span>
+          @if (item.id === 'farmacia' && lowStockCount() > 0) {
+            <span class="nav-count">{{ lowStockCount() }}</span>
+          }
+        </button>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="help-card">
+        <span class="help-icon">?</span>
+        <strong>¿Necesitas ayuda?</strong>
+        <p>Consulta la guía de uso de MediCare XP.</p>
+        <button type="button" (click)="openGuide()">Ver guía <span>→</span></button>
+      </div>
+      <button class="profile-button" type="button" aria-label="Cerrar sesión" (click)="logout()">
+        <span class="avatar avatar-purple">VR</span>
+        <span class="profile-copy"><strong>Dra. Valeria Ríos</strong><small>Administradora · Cerrar sesión</small></span>
+        <span class="profile-more">↪</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <button class="mobile-menu" type="button" aria-label="Abrir menú" (click)="toggleMenu()">☰</button>
+      <div class="breadcrumb"><span>Centro médico</span><span class="breadcrumb-separator">/</span><strong>{{ pageTitle() }}</strong></div>
+      <div class="topbar-actions">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" placeholder="Buscar pacientes, citas..." [value]="searchQuery()" (input)="searchQuery.set($any($event.target).value)" aria-label="Buscar" />
+          <kbd>⌘ K</kbd>
+        </label>
+        <button class="icon-button notification-button" aria-label="Notificaciones" type="button" (click)="showToast('No tienes notificaciones nuevas.')">
+          <span>♧</span><i></i>
+        </button>
+        <span class="topbar-divider"></span>
+        <span class="today-label">{{ todayLabel }}</span>
+      </div>
+    </header>
+
+    <div class="page-content">
+      @if (activeSection() === 'dashboard') {
+        <section class="welcome-row">
+          <div>
+            <p class="eyebrow">{{ todayLong }}</p>
+            <h1>Bienvenido/a <span class="wave"> ✦</span></h1>
+            <p class="page-subtitle">Aquí tienes el resumen de actividad de tu centro médico.</p>
+          </div>
+          <button class="button button-primary" type="button" (click)="openAppointmentForm()"><span>＋</span> Nueva cita</button>
+        </section>
+
+        <section class="stats-grid" aria-label="Resumen del día">
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-icon mint">▣</span><span class="trend positive">↗ 12.5%</span></div>
+            <p>Citas de hoy</p><div class="stat-value">{{ todayAppointmentsCount() }} <span>citas</span></div>
+            <div class="stat-foot"><span class="mini-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>vs. semana anterior</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-icon lilac">♙</span><span class="trend positive">↗ 8.2%</span></div>
+            <p>Pacientes atendidos</p><div class="stat-value">128 <span>este mes</span></div>
+            <div class="stat-foot"><span class="mini-bars bars-purple"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>vs. mes anterior</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-icon peach">◷</span><span class="trend neutral">Esta semana</span></div>
+            <p>Ocupación médica</p><div class="stat-value">84<span>%</span></div>
+            <div class="stat-foot"><span class="progress-track"><i style="width: 84%"></i></span><span>de capacidad</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-icon blue">⌁</span><span class="trend warning">Revisar</span></div>
+            <p>Stock bajo</p><div class="stat-value">{{ lowStockCount() }} <span>productos</span></div>
+            <div class="stat-foot"><span class="stock-foot">Requieren reposición</span><button type="button" class="text-link" (click)="navigate('farmacia')">Ver inventario →</button></div>
+          </article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel appointments-panel">
+            <div class="panel-heading">
+              <div><h2>Próximas citas</h2><p>Agenda de hoy en tu centro</p></div>
+              <button class="text-link" type="button" (click)="navigate('citas')">Ver todas <span>→</span></button>
+            </div>
+            <div class="appointment-list">
+              @for (appointment of upcomingAppointments(); track appointment.id) {
+                <div class="appointment-row">
+                  <div class="appointment-time"><strong>{{ appointment.time }}</strong><span>{{ appointment.duration }}</span></div>
+                  <span class="appointment-avatar" [class]="appointment.avatarClass">{{ appointment.initials }}</span>
+                  <div class="appointment-person"><strong>{{ appointment.patient }}</strong><span>{{ appointment.specialty }} <i>·</i> {{ appointment.doctor }}</span></div>
+                  <span class="status-pill" [class]="statusClass(appointment.status)"><i></i>{{ statusLabel(appointment.status) }}</span>
+                  <button class="row-more" aria-label="Más opciones" type="button" (click)="showToast('Cita de ' + appointment.patient)">···</button>
+                </div>
+              } @empty {
+                <div class="empty-state">No hay citas que coincidan con tu búsqueda.</div>
+              }
+            </div>
+          </article>
+          <article class="panel specialty-panel">
+            <div class="panel-heading">
+              <div><h2>Citas por especialidad</h2><p>Distribución de este mes</p></div>
+              <button class="select-button" type="button" (click)="showToast('Mostrando datos del mes actual.')">Este mes⌄</button>
+            </div>
+            <div class="chart-content">
+              <div class="donut-chart"><div class="donut-center"><strong>248</strong><span>Total citas</span></div></div>
+              <div class="legend-list">
+                @for (specialty of specialties; track specialty.name) {
+                  <div class="legend-row"><i [style.background]="specialty.color"></i><span>{{ specialty.name }}</span><strong>{{ specialty.percent }}%</strong></div>
+                }
+              </div>
+            </div>
+            <div class="chart-note"><span class="trend positive">↗ 6.4%</span> más citas que el mes anterior</div>
+          </article>
+        </section>
+
+        <section class="panel activity-panel">
+          <div class="panel-heading">
+            <div><h2>Actividad reciente</h2><p>Últimos movimientos del centro</p></div>
+            <button class="text-link" type="button" (click)="openActivity()">Ver actividad <span>→</span></button>
+          </div>
+          <div class="activity-list">
+            <div class="activity-row"><span class="activity-icon green">✓</span><span><strong>Consulta completada</strong><small>Dr. Mateo Salas atendió a Sofía Herrera</small></span><time>Hace 12 min</time></div>
+            <div class="activity-row"><span class="activity-icon violet">＋</span><span><strong>Nueva cita reservada</strong><small>Camila Torres · Cardiología · 11:30 am</small></span><time>Hace 38 min</time></div>
+            <div class="activity-row"><span class="activity-icon amber">⌁</span><span><strong>Resultado de laboratorio listo</strong><small>Hemograma completo · Javier Morales</small></span><time>Hace 1 h</time></div>
+          </div>
+        </section>
+      }
+
+      @if (activeSection() === 'citas') {
+        <section class="welcome-row section-welcome">
+          <div><p class="eyebrow">GESTIÓN DE AGENDA</p><h1>Citas médicas</h1><p class="page-subtitle">Administra las reservas y el estado de atención de tus pacientes.</p></div>
+          <button class="button button-primary" type="button" (click)="openAppointmentForm()"><span>＋</span> Nueva cita</button>
+        </section>
+        <section class="stats-grid compact-stats">
+          <article class="stat-card"><p>Total de citas</p><div class="stat-value">{{ appointments().length }} <span>registradas</span></div></article>
+          <article class="stat-card"><p>Pendientes</p><div class="stat-value">{{ countByStatus('pending') }} <span>por confirmar</span></div></article>
+          <article class="stat-card"><p>Confirmadas</p><div class="stat-value">{{ countByStatus('confirmed') }} <span>próximamente</span></div></article>
+          <article class="stat-card"><p>Atendidas</p><div class="stat-value">{{ countByStatus('done') }} <span>completadas</span></div></article>
+        </section>
+        <section class="panel table-panel">
+          <div class="table-toolbar"><div class="filter-tabs"><button type="button" [class.selected]="appointmentFilter() === 'all'" (click)="setAppointmentFilter('all')">Todas</button><button type="button" [class.selected]="appointmentFilter() === 'pending'" (click)="setAppointmentFilter('pending')">Pendientes</button><button type="button" [class.selected]="appointmentFilter() === 'confirmed'" (click)="setAppointmentFilter('confirmed')">Confirmadas</button><button type="button" [class.selected]="appointmentFilter() === 'done'" (click)="setAppointmentFilter('done')">Atendidas</button></div>
+            <div class="appointment-filter-wrap">
+              <button class="select-button" type="button" aria-haspopup="true" [attr.aria-expanded]="appointmentFilterOpen()" (click)="toggleAppointmentFilter()">☷ Filtrar</button>
+              @if (appointmentFilterOpen()) {
+                <div class="appointment-filter-menu" role="menu">
+                  <span>Filtrar por estado</span>
+                  <button type="button" [class.active]="appointmentFilter() === 'all'" (click)="setAppointmentFilter('all')">Todas las citas</button>
+                  <button type="button" [class.active]="appointmentFilter() === 'pending'" (click)="setAppointmentFilter('pending')">Pendientes</button>
+                  <button type="button" [class.active]="appointmentFilter() === 'confirmed'" (click)="setAppointmentFilter('confirmed')">Confirmadas</button>
+                  <button type="button" [class.active]="appointmentFilter() === 'done'" (click)="setAppointmentFilter('done')">Atendidas</button>
+                  <button type="button" [class.active]="appointmentFilter() === 'cancelled'" (click)="setAppointmentFilter('cancelled')">Canceladas</button>
+                </div>
+              }
+            </div>
+          </div>
+          <div class="table-scroll"><table><thead><tr><th>PACIENTE</th><th>MÉDICO</th><th>FECHA Y HORA</th><th>ESPECIALIDAD</th><th>ESTADO</th><th></th></tr></thead><tbody>
+            @for (appointment of filteredAppointments(); track appointment.id) {
+              <tr><td><span class="table-person"><span class="appointment-avatar small" [class]="appointment.avatarClass">{{ appointment.initials }}</span><strong>{{ appointment.patient }}</strong></span></td><td>{{ appointment.doctor }}</td><td>{{ appointment.date }} <span class="muted">· {{ appointment.time }}</span></td><td>{{ appointment.specialty }}</td><td><span class="status-pill" [class]="statusClass(appointment.status)"><i></i>{{ statusLabel(appointment.status) }}</span></td><td><button class="row-more" type="button" aria-label="Cancelar cita" [disabled]="appointment.status === 'cancelled' || appointment.status === 'done'" (click)="cancelAppointment(appointment.id)">···</button><button class="text-link danger-link" type="button" (click)="deleteAppointment(appointment.id)">Eliminar</button></td></tr>
+            } @empty {
+              <tr><td colspan="6"><div class="empty-state">No encontramos citas para estos filtros.</div></td></tr>
+            }
+          </tbody></table></div>
+          <div class="table-footer">Mostrando <strong>{{ filteredAppointments().length }}</strong> de <strong>{{ appointments().length }}</strong> citas <span>Vista de demostración</span></div>
+        </section>
+      }
+
+      @if (activeSection() === 'historial') {
+        <section class="welcome-row section-welcome"><div><p class="eyebrow">ATENCIÓN AL PACIENTE</p><h1>Historial clínico</h1><p class="page-subtitle">Consulta los registros clínicos de ejemplo del centro.</p></div><button class="button button-primary" type="button" (click)="openEntryForm('historial')"><span>＋</span> Nuevo registro</button></section>
+        <section class="panel table-panel"><div class="panel-heading panel-padding"><div><h2>Registros recientes</h2><p>Información ficticia para demostración</p></div><span class="privacy-note">▣ Acceso restringido por rol</span></div><div class="table-scroll"><table><thead><tr><th>PACIENTE</th><th>FECHA</th><th>MÉDICO</th><th>DIAGNÓSTICO</th><th>CÓDIGO CIE-10</th><th></th></tr></thead><tbody>
+          @for (record of clinicalRecords(); track record.id) {<tr><td><span class="table-person"><span class="appointment-avatar small" [class]="record.avatarClass">{{ record.initials }}</span><strong>{{ record.patient }}</strong></span></td><td>{{ record.date }}</td><td>{{ record.doctor }}</td><td>{{ record.diagnosis }}</td><td><span class="code-chip">{{ record.code }}</span></td><td><button class="text-link" type="button" (click)="openClinicalRecord(record)">Ver detalle →</button><button class="text-link danger-link" type="button" (click)="deleteClinicalRecord(record.id)">Eliminar</button></td></tr>}
+        </tbody></table></div></section>
+      }
+
+      @if (activeSection() === 'laboratorio') {
+        <section class="welcome-row section-welcome"><div><p class="eyebrow">DIAGNÓSTICO Y RESULTADOS</p><h1>Laboratorio</h1><p class="page-subtitle">Seguimiento de órdenes y resultados de análisis.</p></div><button class="button button-primary" type="button" (click)="openEntryForm('laboratorio')"><span>＋</span> Nueva orden</button></section>
+        <section class="stats-grid compact-stats"><article class="stat-card"><p>Órdenes activas</p><div class="stat-value">{{ activeLabCount() }} <span>en proceso</span></div></article><article class="stat-card"><p>Por procesar</p><div class="stat-value">{{ labCount('requested') }} <span>solicitadas</span></div></article><article class="stat-card"><p>Resultados listos</p><div class="stat-value">{{ labCount('ready') }} <span>completados</span></div></article><article class="stat-card"><p>Tiempo promedio</p><div class="stat-value">4.2 <span>horas</span></div></article></section>
+        <section class="panel table-panel">
+          <div class="panel-heading panel-padding">
+            <div><h2>Órdenes recientes</h2><p>Estado actualizado de las pruebas</p></div>
+            <div class="lab-period-wrap">
+              <button class="select-button" type="button" aria-haspopup="true" [attr.aria-expanded]="labPeriodOpen()" (click)="toggleLabPeriod()">
+                {{ labPeriod() === '7' ? 'Últimos 7 días' : labPeriod() === '30' ? 'Últimos 30 días' : 'Todas las fechas' }}⌄
+              </button>
+              @if (labPeriodOpen()) {
+                <div class="lab-period-menu" role="menu">
+                  <span>Periodo de búsqueda</span>
+                  <button type="button" [class.active]="labPeriod() === '7'" (click)="setLabPeriod('7')">Últimos 7 días</button>
+                  <button type="button" [class.active]="labPeriod() === '30'" (click)="setLabPeriod('30')">Últimos 30 días</button>
+                  <button type="button" [class.active]="labPeriod() === 'all'" (click)="setLabPeriod('all')">Todas las fechas</button>
+                </div>
+              }
+            </div>
+          </div>
+          <div class="table-scroll"><table><thead><tr><th>PACIENTE</th><th>ANÁLISIS</th><th>MÉDICO</th><th>FECHA</th><th>ESTADO</th><th>RESULTADO</th></tr></thead><tbody>
+          @for (order of labOrders(); track order.id) {<tr><td><span class="table-person"><span class="appointment-avatar small" [class]="order.avatarClass">{{ order.initials }}</span><strong>{{ order.patient }}</strong></span></td><td>{{ order.test }}</td><td>{{ order.doctor }}</td><td>{{ order.date }}</td><td><span class="status-pill" [class]="labStatusClass(order.status)"><i></i>{{ labStatusLabel(order.status) }}</span></td><td><div class="lab-result-actions">@if (order.status === 'ready') {<button class="text-link" type="button" (click)="openLabResult(order)">Ver resultado →</button>} @else {<span class="muted">Pendiente</span>}<button class="text-link danger-link" type="button" (click)="deleteLabOrder(order.id)">Eliminar</button></div></td></tr>}
+        </tbody></table></div></section>
+      }
+
+      @if (activeSection() === 'farmacia') {
+        <section class="welcome-row section-welcome"><div><p class="eyebrow">CONTROL DE EXISTENCIAS</p><h1>Farmacia</h1><p class="page-subtitle">Inventario de medicamentos y alertas de reposición.</p></div><button class="button button-primary" type="button" (click)="openEntryForm('farmacia')"><span>＋</span> Agregar medicamento</button></section>
+        <section class="stats-grid compact-stats"><article class="stat-card"><p>Productos en inventario</p><div class="stat-value">{{ inventory().length }} <span>medicamentos</span></div></article><article class="stat-card"><p>Stock bajo</p><div class="stat-value">{{ lowStockCount() }} <span>requieren atención</span></div></article><article class="stat-card"><p>Unidades disponibles</p><div class="stat-value">{{ totalStock() }} <span>en total</span></div></article><article class="stat-card"><p>Recetas despachadas</p><div class="stat-value">36 <span>este mes</span></div></article></section>
+        <section class="panel table-panel"><div class="panel-heading panel-padding"><div><h2>Inventario de medicamentos</h2><p>Las alertas aparecen cuando el stock llega al mínimo.</p></div><span class="status-pill status-warning"><i></i>{{ lowStockCount() }} alertas</span></div><div class="table-scroll"><table><thead><tr><th>MEDICAMENTO</th><th>PRESENTACIÓN</th><th>STOCK ACTUAL</th><th>STOCK MÍNIMO</th><th>PRECIO</th><th>ESTADO</th><th></th></tr></thead><tbody>
+          @for (item of inventory(); track item.id) {<tr><td><span class="medicine-name"><span class="medicine-icon">✚</span><strong>{{ item.name }}</strong></span></td><td>{{ item.presentation }}</td><td><strong>{{ item.stock }}</strong> unidades</td><td>{{ item.minimum }} unidades</td><td>S/ {{ item.price.toFixed(2) }}</td><td><span class="status-pill" [class]="item.stock <= item.minimum ? 'status-warning' : 'status-done'"><i></i>{{ item.stock <= item.minimum ? 'Stock bajo' : 'Disponible' }}</span></td><td><button class="text-link" type="button" (click)="restock(item.id)">+ Reponer</button><button class="text-link danger-link" type="button" (click)="deleteInventoryItem(item.id)">Eliminar</button></td></tr>}
+        </tbody></table></div></section>
+      }
+
+      @if (activeSection() === 'reportes') {
+        <section class="welcome-row section-welcome"><div><p class="eyebrow">ANÁLISIS DEL CENTRO</p><h1>Reportes</h1><p class="page-subtitle">Indicadores de citas, especialidades y atención médica.</p></div><button class="select-button" type="button" (click)="showToast('Rango de demostración: últimos 30 días.')">◷ Últimos 30 días⌄</button></section>
+        <section class="stats-grid compact-stats"><article class="stat-card"><p>Citas en el período</p><div class="stat-value">248 <span>+12.5%</span></div></article><article class="stat-card"><p>Pacientes atendidos</p><div class="stat-value">186 <span>+8.2%</span></div></article><article class="stat-card"><p>Tasa de asistencia</p><div class="stat-value">92<span>%</span></div></article><article class="stat-card"><p>Ocupación promedio</p><div class="stat-value">84<span>%</span></div></article></section>
+        <section class="reports-grid"><article class="panel report-panel"><div class="panel-heading"><div><h2>Actividad de citas</h2><p>Reservas y atenciones por semana</p></div><span class="select-button">Últimas 4 semanas⌄</span></div><div class="bar-chart"><div class="chart-y-labels"><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span></div><div class="bar-chart-body"><div class="chart-gridlines"><i></i><i></i><i></i><i></i><i></i></div><div class="bar-groups">@for (bar of reportBars; track bar.week) {<div class="bar-group"><div class="bars"><i class="bar-primary" [style.height.%]="bar.booked"></i><i class="bar-secondary" [style.height.%]="bar.completed"></i></div><span>{{ bar.week }}</span></div>}</div></div></div><div class="chart-legend"><span><i class="legend-booked"></i>Reservadas</span><span><i class="legend-completed"></i>Atendidas</span></div></article>
+          <article class="panel report-panel"><div class="panel-heading"><div><h2>Por especialidad</h2><p>Distribución de pacientes</p></div></div><div class="specialty-report-list">@for (specialty of specialties; track specialty.name) {<div class="specialty-report-row"><div><span>{{ specialty.name }}</span><strong>{{ specialty.total }} citas</strong></div><div class="report-progress"><i [style.width.%]="specialty.percent" [style.background]="specialty.color"></i></div></div>}</div></article></section>
+      }
+
+      @if (activeSection() === 'usuarios') {
+        <section class="welcome-row section-welcome"><div><p class="eyebrow">ACCESOS Y PERFILES</p><h1>Usuarios</h1><p class="page-subtitle">Vista de ejemplo de los usuarios registrados en el centro.</p></div><button class="button button-primary" type="button" (click)="openEntryForm('usuarios')"><span>＋</span> Nuevo usuario</button></section>
+        <section class="panel table-panel"><div class="panel-heading panel-padding"><div><h2>Equipo del centro</h2><p>Roles de acceso de la plataforma</p></div><span class="privacy-note">Demo · sin cuentas reales</span></div><div class="table-scroll"><table><thead><tr><th>USUARIO</th><th>ROL</th><th>ESPECIALIDAD</th><th>ESTADO</th><th></th></tr></thead><tbody>
+          @for (user of users(); track user.email) {<tr><td><span class="table-person"><span class="appointment-avatar small" [class]="user.avatarClass">{{ user.initials }}</span><span><strong>{{ user.name }}</strong><small class="table-email">{{ user.email }}</small></span></span></td><td><span class="role-chip">{{ user.role }}</span></td><td>{{ user.specialty }}</td><td><span class="status-pill status-done"><i></i>Activo</span></td><td><button class="text-link danger-link" type="button" (click)="deleteUser(user.email)">Eliminar</button></td></tr>}
+        </tbody></table></div></section>
+      }
+
+      <footer class="page-footer"><span>© 2026 MediCare XP · Grupo 04</span><span><i></i> Entorno de demostración</span></footer>
+    </div>
+  </main>
+</div>
+
+@if (appointmentModalOpen()) {
+  <div class="modal-backdrop" (click)="closeAppointmentForm()">
+    <section class="appointment-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading"><div><p class="eyebrow">AGENDA MÉDICA</p><h2 id="modal-title">Reservar nueva cita</h2></div><button class="modal-close" type="button" aria-label="Cerrar" (click)="closeAppointmentForm()">×</button></div>
+      <p class="modal-description">Completa los datos para agregar una cita a la agenda de demostración.</p>
+      <form [formGroup]="appointmentForm" (ngSubmit)="saveAppointment()">
+        <label>Nombre del paciente<input formControlName="patient" placeholder="Ej. Andrea García" /></label>
+        @if (appointmentForm.controls.patient.touched && appointmentForm.controls.patient.invalid) {<small class="field-error">Ingresa el nombre del paciente.</small>}
+        <label>Especialidad<select formControlName="specialty"><option value="">Selecciona una especialidad</option>@for (specialty of specialtyOptions; track specialty) {<option [value]="specialty">{{ specialty }}</option>}</select></label>
+        <div class="form-columns"><label>Fecha<input type="date" formControlName="date" [min]="minimumDate" /></label><label>Hora<select formControlName="time"><option value="">Seleccionar</option>@for (time of timeOptions; track time) {<option [value]="time">{{ time }}</option>}</select></label></div>
+        <label>Motivo de consulta<input formControlName="reason" placeholder="Describe brevemente el motivo" /></label>
+        <div class="modal-actions"><button class="button button-secondary" type="button" (click)="closeAppointmentForm()">Cancelar</button><button class="button button-primary" type="submit" [disabled]="appointmentForm.invalid">Confirmar cita <span>→</span></button></div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (entrySection(); as section) {
+  <div class="modal-backdrop" (click)="closeEntryForm()">
+    <section class="appointment-modal" role="dialog" aria-modal="true" aria-labelledby="entry-modal-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div><p class="eyebrow">DATOS DE DEMOSTRACIÓN</p><h2 id="entry-modal-title">{{ section === 'farmacia' ? 'Agregar medicamento' : section === 'historial' ? 'Nuevo registro clínico' : section === 'laboratorio' ? 'Nueva orden de laboratorio' : 'Nuevo usuario' }}</h2></div>
+        <button class="modal-close" type="button" aria-label="Cerrar" (click)="closeEntryForm()">×</button>
+      </div>
+      <p class="modal-description">Los cambios se mantienen solo mientras esta página permanezca abierta.</p>
+      @if (section === 'farmacia') {
+        <form [formGroup]="inventoryForm" (ngSubmit)="saveEntry()">
+          <label>Medicamento<input formControlName="name" placeholder="Ej. Paracetamol" /></label>
+          <label>Presentación<input formControlName="presentation" placeholder="Ej. 500 mg · Caja x 100" /></label>
+          <div class="form-columns">
+            <label>Stock actual<input type="number" min="0" formControlName="stock" /></label>
+            <label>Stock mínimo<input type="number" min="0" formControlName="minimum" /></label>
+          </div>
+          <label>Precio (S/)<input type="number" min="0" step="0.01" formControlName="price" /></label>
+          <div class="modal-actions"><button class="button button-secondary" type="button" (click)="closeEntryForm()">Cancelar</button><button class="button button-primary" type="submit" [disabled]="inventoryForm.invalid">Agregar medicamento</button></div>
+        </form>
+      } @else if (section === 'historial') {
+        <form [formGroup]="recordForm" (ngSubmit)="saveEntry()">
+          <label>Nombre del paciente<input formControlName="patient" placeholder="Ej. Andrea García" /></label>
+          <label>Diagnóstico<input formControlName="diagnosis" placeholder="Diagnóstico" /></label>
+          <div class="form-columns"><label>Código CIE-10<input formControlName="code" placeholder="Ej. J00" /></label><label>Fecha<input type="date" formControlName="date" /></label></div>
+          <div class="modal-actions"><button class="button button-secondary" type="button" (click)="closeEntryForm()">Cancelar</button><button class="button button-primary" type="submit" [disabled]="recordForm.invalid">Guardar registro</button></div>
+        </form>
+      } @else if (section === 'laboratorio') {
+        <form [formGroup]="labForm" (ngSubmit)="saveEntry()">
+          <label>Nombre del paciente<input formControlName="patient" placeholder="Ej. Andrea García" /></label>
+          <label>Análisis solicitado<input formControlName="test" placeholder="Ej. Hemograma completo" /></label>
+          <label>Médico<select formControlName="doctor"><option value="">Selecciona un médico</option>@for (doctor of doctorOptions; track doctor) {<option [value]="doctor">{{ doctor }}</option>}</select></label>
+          <label>Fecha<input type="date" formControlName="date" /></label>
+          <div class="modal-actions"><button class="button button-secondary" type="button" (click)="closeEntryForm()">Cancelar</button><button class="button button-primary" type="submit" [disabled]="labForm.invalid">Crear orden</button></div>
+        </form>
+      } @else {
+        <form [formGroup]="userForm" (ngSubmit)="saveEntry()">
+          <label>Nombre completo<input formControlName="name" placeholder="Ej. Andrea García" /></label>
+          <label>Correo electrónico<input type="email" formControlName="email" placeholder="usuario@medicare.demo" /></label>
+          <div class="form-columns">
+            <label>Rol<select formControlName="role"><option value="">Selecciona un rol</option>@for (role of userRoleOptions; track role) {<option [value]="role">{{ role }}</option>}</select></label>
+            <label>Especialidad<input formControlName="specialty" placeholder="Ej. Cardiología" /></label>
+          </div>
+          <div class="modal-actions"><button class="button button-secondary" type="button" (click)="closeEntryForm()">Cancelar</button><button class="button button-primary" type="submit" [disabled]="userForm.invalid">Agregar usuario</button></div>
+        </form>
+      }
+    </section>
+  </div>
+}
+
+@if (selectedClinicalRecord(); as record) {
+  <div class="modal-backdrop" (click)="closeClinicalRecord()">
+    <section class="clinical-detail-modal" role="dialog" aria-modal="true" aria-labelledby="clinical-detail-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div><p class="eyebrow">HISTORIAL CLÍNICO</p><h2 id="clinical-detail-title">Detalle del registro</h2></div>
+        <button class="modal-close" type="button" aria-label="Cerrar" (click)="closeClinicalRecord()">×</button>
+      </div>
+
+      <div class="clinical-detail-patient">
+        <span class="appointment-avatar" [class]="record.avatarClass">{{ record.initials }}</span>
+        <div><strong>{{ record.patient }}</strong><span>Registro clínico · {{ record.date }}</span></div>
+      </div>
+
+      <div class="clinical-detail-grid">
+        <div><span>Médico responsable</span><strong>{{ record.doctor }}</strong></div>
+        <div><span>Fecha de atención</span><strong>{{ record.date }}</strong></div>
+        <div><span>Diagnóstico</span><strong>{{ record.diagnosis }}</strong></div>
+        <div><span>Código CIE-10</span><strong class="code-chip">{{ record.code }}</strong></div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-primary" type="button" (click)="closeClinicalRecord()">Cerrar detalle</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (selectedLabOrder(); as order) {
+  <div class="modal-backdrop" (click)="closeLabResult()">
+    <section class="lab-result-modal" role="dialog" aria-modal="true" aria-labelledby="lab-result-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div><p class="eyebrow">LABORATORIO</p><h2 id="lab-result-title">Resultado del análisis</h2></div>
+        <button class="modal-close" type="button" aria-label="Cerrar" (click)="closeLabResult()">×</button>
+      </div>
+
+      <div class="lab-result-patient">
+        <span class="appointment-avatar" [class]="order.avatarClass">{{ order.initials }}</span>
+        <div><strong>{{ order.patient }}</strong><span>{{ order.test }}</span></div>
+        <span class="status-pill status-done"><i></i>Completado</span>
+      </div>
+
+      <div class="lab-result-grid">
+        <div><span>Médico solicitante</span><strong>{{ order.doctor }}</strong></div>
+        <div><span>Fecha del análisis</span><strong>{{ order.date }}</strong></div>
+        <div class="lab-result-summary"><span>Resultado</span><strong>Dentro de parámetros normales</strong></div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-primary" type="button" (click)="closeLabResult()">Cerrar resultado</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (toastMessage()) {
+  <div class="toast-message" role="status"><span>✓</span>{{ toastMessage() }}</div>
+}
+
+@if (guideOpen()) {
+  <div class="modal-backdrop" (click)="closeGuide()">
+    <section class="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div><p class="eyebrow">CENTRO DE AYUDA</p><h2 id="guide-title">Guía de uso de MediCare XP</h2></div>
+        <button class="modal-close" type="button" aria-label="Cerrar" (click)="closeGuide()">×</button>
+      </div>
+
+      <p class="modal-description">Consulta las funciones principales del entorno de demostración.</p>
+
+      <div class="guide-list">
+        <article><span>1</span><div><strong>Citas médicas</strong><p>Registra nuevas citas y usa los filtros para consultar sus estados.</p></div></article>
+        <article><span>2</span><div><strong>Historial clínico</strong><p>Consulta los registros y abre los detalles de cada paciente.</p></div></article>
+        <article><span>3</span><div><strong>Laboratorio</strong><p>Revisa órdenes, resultados y periodos de búsqueda.</p></div></article>
+        <article><span>4</span><div><strong>Farmacia e inventario</strong><p>Administra medicamentos, stock mínimo y reposiciones.</p></div></article>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-primary" type="button" (click)="closeGuide()">Entendido</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (activityOpen()) {
+  <div class="modal-backdrop" (click)="closeActivity()">
+    <section class="activity-detail-modal" role="dialog" aria-modal="true" aria-labelledby="activity-title" (click)="$event.stopPropagation()">
+      <div class="modal-heading">
+        <div><p class="eyebrow">MOVIMIENTOS DEL CENTRO</p><h2 id="activity-title">Actividad reciente</h2></div>
+        <button class="modal-close" type="button" aria-label="Cerrar" (click)="closeActivity()">×</button>
+      </div>
+
+      <p class="modal-description">Últimas acciones registradas en MediCare XP.</p>
+
+      <div class="activity-detail-list">
+        <article><span class="activity-icon green">✓</span><div><strong>Consulta completada</strong><p>Dr. Mateo Salas atendió a Sofía Herrera</p></div><time>Hace 12 min</time></article>
+        <article><span class="activity-icon violet">＋</span><div><strong>Nueva cita reservada</strong><p>Camila Torres · Cardiología · 11:30 am</p></div><time>Hace 38 min</time></article>
+        <article><span class="activity-icon amber">⌁</span><div><strong>Resultado de laboratorio listo</strong><p>Hemograma completo · Javier Morales</p></div><time>Hace 1 h</time></article>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-primary" type="button" (click)="closeActivity()">Cerrar actividad</button>
+      </div>
+    </section>
+  </div>
+}
+} @else {
+  <main class="login-page">
+    <section class="login-card">
+      <a class="brand login-brand" href="#" (click)="$event.preventDefault()">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M20 10v20M10 20h20" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>
+        </span>
+        <span class="brand-copy"><strong>MediCare<span>XP</span></strong><small>Panel clínico</small></span>
+      </a>
+
+      <p class="eyebrow">BIENVENIDO/A</p>
+      <h1>Iniciar sesión</h1>
+      <p class="login-description">Ingresa tus datos para acceder al panel clínico.</p>
+
+      <form class="login-form" [formGroup]="loginForm" (ngSubmit)="login()">
+        <label>Correo electrónico
+          <input type="email" formControlName="email" autocomplete="username" placeholder="nombre@correo.com" />
+        </label>
+        @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
+          <small class="field-error">Ingresa un correo electrónico válido.</small>
+        }
+        <label>Contraseña
+          <input type="password" formControlName="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres" />
+        </label>
+        @if (loginForm.controls.password.touched && loginForm.controls.password.invalid) {
+          <small class="field-error">La contraseña debe tener al menos 6 caracteres.</small>
+        }
+        <button class="button button-primary login-submit" type="submit">Ingresar <span>→</span></button>
+      </form>
+
+      <p class="login-demo-note"><strong>Modo demostración:</strong> el formulario valida los campos, pero no se conecta a un servidor ni protege datos reales.</p>
+    </section>
+  </main>
+}
